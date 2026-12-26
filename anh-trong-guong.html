@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ảnh trong gương</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#000;color:#fff;font:16px system-ui,sans-serif;overflow:hidden}
+#start{height:100%;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:28px;text-align:center}
+button,label{font:600 16px system-ui,sans-serif;border:0;border-radius:12px;padding:14px 18px;background:#fff;color:#000;cursor:pointer}
+input{display:none}
+#stage{position:fixed;inset:0;display:none}
+#pic{width:100%;height:100%;object-fit:cover}
+#pic.flip{transform:scaleX(-1)}
+#cam{position:fixed;width:1px;height:1px;opacity:0}
+#bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;justify-content:center;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
+#dot{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;font-size:13px;background:#000a;padding:5px 10px;border-radius:20px}
+#result{position:fixed;inset:0;background:#000;display:none;flex-direction:column;gap:12px;padding:16px}
+#shot{flex:1;min-height:0;object-fit:contain}
+#result a{text-align:center;background:#fff;color:#000;border-radius:12px;padding:14px;text-decoration:none;font-weight:600}
+.hide #bar{display:none}
+</style>
+</head>
+<body>
+<div id="start">
+  <h1>Ảnh trong gương</h1>
+  <p>Chọn ảnh, cho phép camera, rồi đưa màn hình về phía gương và bấm Chụp.</p>
+  <label>Chọn ảnh<input id="file" type="file" accept="image/*"></label>
+  <p id="msg" role="status"></p>
+</div>
+
+<div id="stage">
+  <img id="pic" alt="Ảnh đã chọn">
+  <div id="dot">🔴 Camera trước đang bật</div>
+  <div id="bar">
+    <button id="snap">Chụp (3s)</button>
+    <button id="flip">Lật ảnh</button>
+    <button id="back">Đổi ảnh</button>
+  </div>
+</div>
+<video id="cam" autoplay playsinline muted></video>
+
+<div id="result">
+  <img id="shot" alt="Ảnh vừa chụp">
+  <a id="save" download="anh-trong-guong.jpg">Lưu ảnh</a>
+  <button id="again">Chụp lại</button>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+let stream;
+
+$('file').onchange=async e=>{
+  const f=e.target.files[0];
+  if(!f)return;
+  $('pic').src=URL.createObjectURL(f);
+  $('stage').style.display='block';
+  $('start').style.display='none';
+  document.documentElement.requestFullscreen?.().catch(()=>{});
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1920},height:{ideal:1080}}});
+    $('cam').srcObject=stream;
+    $('dot').textContent='🔴 Camera trước đang bật';
+    $('snap').disabled=false;
+  }catch(err){
+    $('dot').textContent='Không mở được camera. Hãy mở trang qua https và cho phép camera.';
+    $('snap').disabled=true;
+  }
+};
+
+$('flip').onclick=()=>$('pic').classList.toggle('flip');
+
+$('back').onclick=()=>{
+  stream?.getTracks().forEach(t=>t.stop());
+  $('stage').style.display='none';
+  $('start').style.display='flex';
+  $('file').value='';
+};
+
+$('snap').onclick=()=>{
+  if(!$('cam').videoWidth)return;
+  document.body.classList.add('hide');
+  let n=3;
+  $('dot').textContent=n;
+  const t=setInterval(()=>{
+    if(--n){$('dot').textContent=n;return}
+    clearInterval(t);
+    const v=$('cam'),c=document.createElement('canvas');
+    c.width=v.videoWidth;c.height=v.videoHeight;
+    c.getContext('2d').drawImage(v,0,0);
+    const url=c.toDataURL('image/jpeg',.92);
+    $('shot').src=$('save').href=url;
+    $('result').style.display='flex';
+    document.body.classList.remove('hide');
+    $('dot').textContent='🔴 Camera trước đang bật';
+  },1000);
+};
+
+$('again').onclick=()=>$('result').style.display='none';
+</script>
+</body>
+</html>
